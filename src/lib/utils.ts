@@ -11,7 +11,8 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-export function formatDate(date: string): string {
+export function formatDate(date: string | undefined | null): string {
+  if (!date) return "—";
   return new Date(date).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -19,7 +20,8 @@ export function formatDate(date: string): string {
   });
 }
 
-export function formatDateTime(date: string): string {
+export function formatDateTime(date: string | undefined | null): string {
+  if (!date) return "—";
   return new Date(date).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",

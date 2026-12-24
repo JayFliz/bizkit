@@ -1,8 +1,6 @@
-import { db } from "@/db";
-import { campaigns, emailTemplates, contactLists, campaignStats } from "@/db/schema";
+import { getCampaignById, getCampaignStats } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { SendCampaignButton } from "@/components/marketing/send-campaign-button";
@@ -23,29 +21,13 @@ export default async function CampaignDetailPage(props: PageProps<"/marketing/ca
   const { id } = await props.params;
   const campaignId = Number(id);
 
-  const campaign = db
-    .select({
-      id: campaigns.id,
-      name: campaigns.name,
-      status: campaigns.status,
-      templateName: emailTemplates.name,
-      listName: contactLists.name,
-      sentAt: campaigns.sentAt,
-      createdAt: campaigns.createdAt,
-    })
-    .from(campaigns)
-    .leftJoin(emailTemplates, eq(campaigns.templateId, emailTemplates.id))
-    .leftJoin(contactLists, eq(campaigns.listId, contactLists.id))
-    .where(eq(campaigns.id, campaignId))
-    .get();
-
+  const campaign = await getCampaignById(campaignId, {
+    include: ["template", "list"],
+  });
   if (!campaign) notFound();
 
-  const stats = db
-    .select()
-    .from(campaignStats)
-    .where(eq(campaignStats.campaignId, campaignId))
-    .get();
+  const allStats = await getCampaignStats({ where: { campaignId } });
+  const stats = allStats.length > 0 ? allStats[0] : null;
 
   const deliveryRate = stats && stats.sent ? ((stats.delivered ?? 0) / stats.sent * 100) : 0;
   const openRate = stats && stats.delivered ? ((stats.opened ?? 0) / stats.delivered * 100) : 0;
@@ -82,13 +64,13 @@ export default async function CampaignDetailPage(props: PageProps<"/marketing/ca
           <div>
             <dt className="text-xs text-zinc-400 dark:text-zinc-500">Template</dt>
             <dd className="mt-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-              {campaign.templateName ?? "--"}
+              {campaign.template?.name ?? "--"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-zinc-400 dark:text-zinc-500">Contact List</dt>
             <dd className="mt-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-              {campaign.listName ?? "--"}
+              {campaign.list?.name ?? "--"}
             </dd>
           </div>
           <div>

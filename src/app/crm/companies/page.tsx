@@ -1,31 +1,27 @@
-import { db } from "@/db";
-import { companies, contacts } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { getCompanies } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { createCompany } from "@/actions/crm";
 import { NewCompanyDialog } from "./new-company-dialog";
 
 export default async function CompaniesPage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const rows = db
-    .select({
-      id: companies.id,
-      name: companies.name,
-      sector: companies.sector,
-      city: companies.city,
-      website: companies.website,
-      contactCount: sql<number>`count(${contacts.id})`,
-    })
-    .from(companies)
-    .leftJoin(contacts, eq(contacts.companyId, companies.id))
-    .groupBy(companies.id)
-    .orderBy(companies.name)
-    .all();
+  const companies = await getCompanies({
+    include: ["contacts"],
+    order: ["name ASC"],
+  });
+
+  const rows = companies.map((c) => ({
+    id: c.id,
+    name: c.name,
+    sector: c.sector,
+    city: c.city,
+    website: c.website,
+    contactCount: c.contacts?.length ?? 0,
+  }));
 
   return (
     <div className="space-y-6">

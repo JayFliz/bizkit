@@ -2,6 +2,7 @@
 
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { getUsers } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -24,8 +25,15 @@ export async function login(_prevState: { error: string } | null, formData: Form
     return { error: "Invalid email or password" };
   }
 
+  // Credentials live in SQLite, but records reference the API's user ids,
+  // which are assigned independently. Match the two on email.
+  const [apiUser] = await getUsers({ where: { email: user.email } });
+  if (!apiUser) {
+    return { error: "This account is not set up in the Bizkit API" };
+  }
+
   const session = await getSession();
-  session.userId = user.id;
+  session.userId = apiUser.id;
   session.email = user.email;
   session.name = user.name;
   session.role = user.role as "admin" | "staff";

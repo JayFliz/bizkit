@@ -39,6 +39,14 @@ RESEND_API_KEY=$(aws ssm get-parameter \
   --query 'Parameter.Value' \
   --output text)
 
+# --- LoopBack API ---
+cd /home/bizkit
+sudo -u bizkit git clone ${api_repo} api
+cd api
+sudo -u bizkit npm ci
+sudo -u bizkit npm run build
+sudo -u bizkit npm run seed
+
 # --- Clone app ---
 cd /home/bizkit
 sudo -u bizkit git clone ${app_repo} app
@@ -50,6 +58,7 @@ NODE_ENV=production
 SESSION_SECRET=$SESSION_SECRET
 RESEND_API_KEY=$RESEND_API_KEY
 RESEND_FROM=${resend_from}
+LOOPBACK_API_URL=http://127.0.0.1:3001
 COOKIE_SECURE=${ domain_name != "" ? "true" : "false" }
 ENVEOF
 chown bizkit:bizkit .env
@@ -60,10 +69,20 @@ sudo -u bizkit npm ci
 sudo -u bizkit npm run db:seed
 sudo -u bizkit npm run build
 
-# --- pm2 ecosystem file (single Next.js process) ---
+# --- pm2 ecosystem file (Next.js on 3000, API on 3001, reachable only from this server) ---
 sudo -u bizkit tee ecosystem.config.cjs > /dev/null <<'PMEOF'
 module.exports = {
   apps: [
+    {
+      name: 'bizkit-api',
+      cwd: '/home/bizkit/api',
+      script: 'dist/index.js',
+      env: {
+        NODE_ENV: 'production',
+        HOST: '127.0.0.1',
+        PORT: 3001,
+      },
+    },
     {
       name: 'bizkit',
       cwd: '/home/bizkit/app',

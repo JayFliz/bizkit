@@ -1,11 +1,8 @@
-import { db } from "@/db";
-import { contacts, companies } from "@/db/schema";
-import { eq, like, or, sql } from "drizzle-orm";
+import { contains, getContacts, getCompanies } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { createContact } from "@/actions/crm";
 import { ContactsSearch } from "./contacts-search";
 import { NewContactDialog } from "./new-contact-dialog";
 
@@ -16,36 +13,35 @@ export default async function ContactsPage(props: PageProps<"/crm/contacts">) {
   const searchParams = await props.searchParams;
   const q = typeof searchParams.q === "string" ? searchParams.q : "";
 
-  const companyList = db.query.companies
-    .findMany({
-      columns: { id: true, name: true },
-      orderBy: (c, { asc }) => [asc(c.name)],
-    })
-    .sync();
+  const companyList = await getCompanies({
+    fields: { id: true, name: true },
+    order: ["name ASC"],
+  });
 
-  const rows = db
-    .select({
-      id: contacts.id,
-      firstName: contacts.firstName,
-      lastName: contacts.lastName,
-      email: contacts.email,
-      phone: contacts.phone,
-      title: contacts.title,
-      companyName: companies.name,
-    })
-    .from(contacts)
-    .leftJoin(companies, eq(contacts.companyId, companies.id))
-    .where(
-      q
-        ? or(
-            like(contacts.firstName, `%${q}%`),
-            like(contacts.lastName, `%${q}%`),
-            like(contacts.email, `%${q}%`)
-          )
-        : undefined
-    )
-    .orderBy(contacts.lastName, contacts.firstName)
-    .all();
+  const filter: Record<string, unknown> = {
+    include: ["company"],
+    order: ["lastName ASC", "firstName ASC"],
+  };
+  if (q) {
+    filter.where = {
+      or: [
+        { firstName: contains(q) },
+        { lastName: contains(q) },
+        { email: contains(q) },
+      ],
+    };
+  }
+  const allContacts = await getContacts(filter);
+
+  const rows = allContacts.map((c) => ({
+    id: c.id,
+    firstName: c.firstName,
+    lastName: c.lastName,
+    email: c.email,
+    phone: c.phone,
+    title: c.title,
+    companyName: c.company?.name,
+  }));
 
   return (
     <div className="space-y-6">

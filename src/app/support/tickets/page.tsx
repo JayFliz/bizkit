@@ -1,6 +1,4 @@
-import { db } from "@/db";
-import { tickets, contacts, users } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { getTickets } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -25,30 +23,15 @@ export default async function TicketsPage(
   const sp = await props.searchParams;
   const statusFilter = typeof sp?.status === "string" ? sp.status : "all";
 
-  const rows = db
-    .select({
-      id: tickets.id,
-      ticketNumber: tickets.ticketNumber,
-      subject: tickets.subject,
-      status: tickets.status,
-      createdAt: tickets.createdAt,
-      contactFirstName: contacts.firstName,
-      contactLastName: contacts.lastName,
-      assignedName: users.name,
-    })
-    .from(tickets)
-    .leftJoin(contacts, eq(tickets.contactId, contacts.id))
-    .leftJoin(users, eq(tickets.assignedTo, users.id))
-    .where(
-      statusFilter !== "all"
-        ? eq(
-            tickets.status,
-            statusFilter as typeof tickets.$inferSelect.status
-          )
-        : undefined
-    )
-    .orderBy(sql`tickets.created_at desc`)
-    .all();
+  const filter: Record<string, unknown> = {
+    include: ["contact", "company", "assignee"],
+    order: ["createdAt DESC"],
+  };
+  if (statusFilter !== "all") {
+    filter.where = { status: statusFilter };
+  }
+
+  const rows = await getTickets(filter);
 
   return (
     <div className="space-y-6">
@@ -125,12 +108,12 @@ export default async function TicketsPage(
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
-                  {row.contactFirstName
-                    ? `${row.contactFirstName} ${row.contactLastName}`
+                  {row.contact
+                    ? `${row.contact.firstName} ${row.contact.lastName}`
                     : "—"}
                 </td>
                 <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
-                  {row.assignedName ?? "Unassigned"}
+                  {row.assignee?.name ?? "Unassigned"}
                 </td>
                 <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
                   {formatDate(row.createdAt)}

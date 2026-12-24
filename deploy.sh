@@ -4,12 +4,26 @@ set -euo pipefail
 SERVER="ubuntu@35.179.187.63"
 KEY="$HOME/.ssh/helpdesk.pem"
 REPO="https://github.com/JayFliz/bizkit.git"
+API_REPO="https://github.com/JayFliz/bizkit-lb.git"
 
 echo "=== Deploying bizkit from $REPO ==="
 ssh -i "$KEY" "$SERVER" bash -s <<REMOTE
 set -euo pipefail
 
 APP_DIR="/home/bizkit/app"
+API_DIR="/home/bizkit/api"
+
+# LoopBack API: update in place so its data file (data/db.json) survives deploys
+if sudo test -d "\$API_DIR/.git"; then
+  sudo -u bizkit git -C "\$API_DIR" pull --ff-only
+else
+  sudo -u bizkit git clone $API_REPO "\$API_DIR"
+fi
+sudo -u bizkit npm --prefix "\$API_DIR" ci
+sudo -u bizkit npm --prefix "\$API_DIR" run build
+if ! sudo test -f "\$API_DIR/data/db.json"; then
+  sudo -u bizkit npm --prefix "\$API_DIR" run seed
+fi
 
 # Clone fresh from repo
 sudo rm -rf "\$APP_DIR"
@@ -25,6 +39,7 @@ NODE_ENV=production
 SESSION_SECRET=\$SESSION_SECRET
 RESEND_API_KEY=\$RESEND_API_KEY
 RESEND_FROM=Bizkit <bizkit@fliz.co.uk>
+LOOPBACK_API_URL=http://127.0.0.1:3001
 EOF
 sudo chmod 600 "\$APP_DIR/.env"
 
@@ -34,10 +49,15 @@ sudo -u bizkit mkdir -p data
 sudo -u bizkit npm run db:seed
 sudo -u bizkit npm run build
 
-# pm2 ecosystem (single Next.js process)
+# pm2 ecosystem (Next.js on 3000, API on 3001, reachable only from this server)
 sudo -u bizkit tee "\$APP_DIR/ecosystem.config.cjs" > /dev/null <<'PMEOF'
 module.exports = {
   apps: [{
+    name: 'bizkit-api',
+    cwd: '/home/bizkit/api',
+    script: 'dist/index.js',
+    env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: 3001 },
+  }, {
     name: 'bizkit',
     cwd: '/home/bizkit/app',
     script: 'node_modules/.bin/next',

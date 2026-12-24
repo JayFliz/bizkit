@@ -1,30 +1,18 @@
-import { db } from "@/db";
-import { contactLists, contactListMembers } from "@/db/schema";
+import { getContactLists } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { desc, eq, count } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { formatDate } from "@/lib/utils";
 import { createList } from "@/actions/marketing";
 
 export default async function ListsPage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const lists = db
-    .select({
-      id: contactLists.id,
-      name: contactLists.name,
-      description: contactLists.description,
-      createdAt: contactLists.createdAt,
-      memberCount: count(contactListMembers.id),
-    })
-    .from(contactLists)
-    .leftJoin(contactListMembers, eq(contactLists.id, contactListMembers.listId))
-    .groupBy(contactLists.id)
-    .orderBy(desc(contactLists.createdAt))
-    .all();
+  const lists = await getContactLists({
+    include: ["members"],
+    order: ["createdAt DESC"],
+  });
 
   return (
     <div className="space-y-6">
@@ -84,25 +72,28 @@ export default async function ListsPage() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {lists.map((list) => (
-            <Link
-              key={list.id}
-              href={`/marketing/lists/${list.id}`}
-              className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
-            >
-              <h3 className="font-medium text-zinc-900 dark:text-zinc-100">
-                {list.name}
-              </h3>
-              {list.description && (
-                <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 truncate">
-                  {list.description}
+          {lists.map((list) => {
+            const memberCount = list.members?.length ?? 0;
+            return (
+              <Link
+                key={list.id}
+                href={`/marketing/lists/${list.id}`}
+                className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+              >
+                <h3 className="font-medium text-zinc-900 dark:text-zinc-100">
+                  {list.name}
+                </h3>
+                {list.description && (
+                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 truncate">
+                    {list.description}
+                  </p>
+                )}
+                <p className="mt-3 text-xs text-zinc-400 dark:text-zinc-500">
+                  {memberCount} {memberCount === 1 ? "contact" : "contacts"}
                 </p>
-              )}
-              <p className="mt-3 text-xs text-zinc-400 dark:text-zinc-500">
-                {list.memberCount} {list.memberCount === 1 ? "contact" : "contacts"}
-              </p>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

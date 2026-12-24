@@ -1,18 +1,10 @@
-import { db } from "@/db";
-import {
-  companies,
-  contacts,
-  opportunities,
-  activities,
-  users,
-} from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getCompanyById, getOpportunities, getActivities } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import { formatCurrency, formatDateTime } from "@/lib/utils";
 
 export default async function CompanyDetailPage(
   props: PageProps<"/crm/companies/[id]">
@@ -22,56 +14,31 @@ export default async function CompanyDetailPage(
 
   const { id } = await props.params;
 
-  const company = db.query.companies
-    .findFirst({
-      where: eq(companies.id, Number(id)),
-    })
-    .sync();
+  const company = await getCompanyById(Number(id), {
+    include: [
+      {
+        relation: "contacts",
+        scope: { order: ["lastName ASC", "firstName ASC"] },
+      },
+    ],
+  });
 
   if (!company) notFound();
 
-  const companyContacts = db.query.contacts
-    .findMany({
-      where: eq(contacts.companyId, company.id),
-      orderBy: (c, { asc }) => [asc(c.lastName), asc(c.firstName)],
-    })
-    .sync();
+  const companyContacts = company.contacts ?? [];
 
-  const companyOpps = db
-    .select({
-      id: opportunities.id,
-      name: opportunities.name,
-      stage: opportunities.stage,
-      value: opportunities.value,
-      contactFirstName: contacts.firstName,
-      contactLastName: contacts.lastName,
-    })
-    .from(opportunities)
-    .leftJoin(contacts, eq(opportunities.contactId, contacts.id))
-    .where(eq(opportunities.companyId, company.id))
-    .orderBy(opportunities.createdAt)
-    .all()
-    .reverse();
+  const companyOpps = await getOpportunities({
+    where: { companyId: company.id },
+    include: ["contact"],
+    order: ["createdAt DESC"],
+  });
 
-  const recentActivities = db
-    .select({
-      id: activities.id,
-      type: activities.type,
-      subject: activities.subject,
-      body: activities.body,
-      date: activities.date,
-      userName: users.name,
-      contactFirstName: contacts.firstName,
-      contactLastName: contacts.lastName,
-    })
-    .from(activities)
-    .leftJoin(users, eq(activities.userId, users.id))
-    .leftJoin(contacts, eq(activities.contactId, contacts.id))
-    .where(eq(activities.companyId, company.id))
-    .orderBy(activities.date)
-    .all()
-    .reverse()
-    .slice(0, 10);
+  const recentActivities = await getActivities({
+    where: { companyId: company.id },
+    include: ["user", "contact"],
+    order: ["date DESC"],
+    limit: 10,
+  });
 
   const stageColors: Record<
     string,
@@ -199,8 +166,8 @@ export default async function CompanyDetailPage(
                   </p>
                   <p className="text-xs text-zinc-500">
                     {formatCurrency(opp.value ?? 0)}
-                    {opp.contactFirstName &&
-                      ` · ${opp.contactFirstName} ${opp.contactLastName}`}
+                    {opp.contact &&
+                      ` · ${opp.contact.firstName} ${opp.contact.lastName}`}
                   </p>
                 </div>
                 <Badge variant={stageColors[opp.stage]}>{opp.stage}</Badge>
@@ -240,9 +207,9 @@ export default async function CompanyDetailPage(
                     </p>
                   )}
                   <p className="mt-1 text-xs text-zinc-500">
-                    {activity.userName}
-                    {activity.contactFirstName &&
-                      ` · ${activity.contactFirstName} ${activity.contactLastName}`}
+                    {activity.user?.name}
+                    {activity.contact &&
+                      ` · ${activity.contact.firstName} ${activity.contact.lastName}`}
                     {" · "}
                     {formatDateTime(activity.date)}
                   </p>

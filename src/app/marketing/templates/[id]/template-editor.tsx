@@ -2,13 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { updateTemplate } from "@/actions/marketing";
+import type { Block } from "@/lib/templateBlocks";
 
-type Block = {
-  type: "heading" | "text" | "button" | "image" | "divider";
-  content?: string;
-  url?: string;
-  alt?: string;
-};
 
 export function TemplateEditor({
   templateId,
@@ -66,7 +61,7 @@ export function TemplateEditor({
       await updateTemplate(templateId, {
         name,
         subject,
-        content: JSON.stringify(blocks),
+        blocks,
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);

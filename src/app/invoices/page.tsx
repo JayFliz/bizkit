@@ -1,6 +1,4 @@
-import { db } from "@/db";
-import { invoices, companies } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { getInvoices } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -28,25 +26,24 @@ export default async function InvoicesPage(props: PageProps<"/invoices">) {
   const sp = await props.searchParams;
   const statusFilter = typeof sp?.status === "string" ? sp.status : "all";
 
-  const rows = db
-    .select({
-      id: invoices.id,
-      reference: invoices.reference,
-      status: invoices.status,
-      dueDate: invoices.dueDate,
-      createdAt: invoices.createdAt,
-      companyName: companies.name,
-      total: sql<number>`(select coalesce(sum(quantity * unit_price), 0) from invoice_line_items where invoice_id = invoices.id)`,
-    })
-    .from(invoices)
-    .leftJoin(companies, eq(invoices.companyId, companies.id))
-    .where(
-      statusFilter !== "all"
-        ? eq(invoices.status, statusFilter as typeof invoices.$inferSelect.status)
-        : undefined
-    )
-    .orderBy(sql`invoices.created_at desc`)
-    .all();
+  const allInvoices = await getInvoices({
+    include: ["company", "lineItems"],
+    ...(statusFilter !== "all" ? { where: { status: statusFilter } } : {}),
+    order: ["createdAt DESC"],
+  });
+
+  const rows = allInvoices.map((inv) => ({
+    id: inv.id,
+    reference: inv.reference,
+    status: inv.status,
+    dueDate: inv.dueDate,
+    createdAt: inv.createdAt,
+    companyName: inv.company?.name,
+    total: (inv.lineItems ?? []).reduce(
+      (s, li) => s + li.quantity * li.unitPrice,
+      0
+    ),
+  }));
 
   return (
     <div className="space-y-6">

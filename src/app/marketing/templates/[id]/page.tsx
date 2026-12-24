@@ -1,8 +1,7 @@
-import { db } from "@/db";
-import { emailTemplates } from "@/db/schema";
+import { getEmailTemplateById } from "@/lib/api";
 import { getSession } from "@/lib/auth";
+import { fromTemplateContent } from "@/lib/templateBlocks";
 import { redirect, notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { TemplateEditor } from "./template-editor";
 
@@ -13,17 +12,8 @@ export default async function TemplateDetailPage(props: PageProps<"/marketing/te
   const { id } = await props.params;
   const templateId = Number(id);
 
-  const template = db
-    .select()
-    .from(emailTemplates)
-    .where(eq(emailTemplates.id, templateId))
-    .get();
-
+  const template = await getEmailTemplateById(templateId);
   if (!template) notFound();
-
-  const blocks = Array.isArray(template.content)
-    ? (template.content as Block[])
-    : JSON.parse(template.content as string) as Block[];
 
   return (
     <div className="space-y-6">
@@ -38,15 +28,8 @@ export default async function TemplateDetailPage(props: PageProps<"/marketing/te
         templateId={templateId}
         initialName={template.name}
         initialSubject={template.subject}
-        initialBlocks={blocks}
+        initialBlocks={fromTemplateContent(template.content)}
       />
     </div>
   );
 }
-
-type Block = {
-  type: "heading" | "text" | "button" | "image" | "divider";
-  content?: string;
-  url?: string;
-  alt?: string;
-};

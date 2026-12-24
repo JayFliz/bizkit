@@ -1,12 +1,4 @@
-import { db } from "@/db";
-import {
-  invoices,
-  invoiceLineItems,
-  payments,
-  companies,
-  contacts,
-} from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getInvoiceById } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -34,31 +26,20 @@ export default async function InvoiceDetailPage(
   const { id } = await props.params;
   const invoiceId = Number(id);
 
-  const invoice = db.query.invoices.findFirst({
-    where: eq(invoices.id, invoiceId),
-  }).sync();
+  const invoice = await getInvoiceById(invoiceId, {
+    include: [
+      "company",
+      "contact",
+      "lineItems",
+      { relation: "payments", scope: { order: ["paidAt DESC"] } },
+    ],
+  });
   if (!invoice) notFound();
 
-  const company = invoice.companyId
-    ? db.query.companies.findFirst({
-        where: eq(companies.id, invoice.companyId),
-      }).sync()
-    : null;
-
-  const contact = invoice.contactId
-    ? db.query.contacts.findFirst({
-        where: eq(contacts.id, invoice.contactId),
-      }).sync()
-    : null;
-
-  const lineItems = db.query.invoiceLineItems.findMany({
-    where: eq(invoiceLineItems.invoiceId, invoiceId),
-  }).sync();
-
-  const invoicePayments = db.query.payments.findMany({
-    where: eq(payments.invoiceId, invoiceId),
-    orderBy: (p, { desc }) => [desc(p.paidAt)],
-  }).sync();
+  const company = invoice.company ?? null;
+  const contact = invoice.contact ?? null;
+  const lineItems = invoice.lineItems ?? [];
+  const invoicePayments = invoice.payments ?? [];
 
   const total = lineItems.reduce(
     (sum: number, li) => sum + li.quantity * li.unitPrice,

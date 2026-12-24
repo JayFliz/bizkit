@@ -1,8 +1,6 @@
-import { db } from "@/db";
-import { contactLists, contactListMembers, contacts } from "@/db/schema";
+import { getContactListById, getContacts } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
-import { eq, notInArray } from "drizzle-orm";
 import Link from "next/link";
 import { addContactToList, removeContactFromList } from "@/actions/marketing";
 
@@ -13,30 +11,14 @@ export default async function ListDetailPage(props: PageProps<"/marketing/lists/
   const { id } = await props.params;
   const listId = Number(id);
 
-  const list = db.select().from(contactLists).where(eq(contactLists.id, listId)).get();
+  const list = await getContactListById(listId, { include: ["members"] });
   if (!list) notFound();
 
-  const members = db
-    .select({
-      contactId: contacts.id,
-      firstName: contacts.firstName,
-      lastName: contacts.lastName,
-      email: contacts.email,
-    })
-    .from(contactListMembers)
-    .innerJoin(contacts, eq(contactListMembers.contactId, contacts.id))
-    .where(eq(contactListMembers.listId, listId))
-    .all();
+  const memberContactIds = (list.members ?? []).map((m) => m.contactId);
+  const allContacts = await getContacts();
 
-  const memberIds = members.map((m) => m.contactId);
-  const availableContacts =
-    memberIds.length > 0
-      ? db
-          .select()
-          .from(contacts)
-          .where(notInArray(contacts.id, memberIds))
-          .all()
-      : db.select().from(contacts).all();
+  const members = allContacts.filter((c) => memberContactIds.includes(c.id));
+  const availableContacts = allContacts.filter((c) => !memberContactIds.includes(c.id));
 
   const addContactAction = async (formData: FormData) => {
     "use server";
@@ -131,7 +113,7 @@ export default async function ListDetailPage(props: PageProps<"/marketing/lists/
               <tbody>
                 {members.map((member) => (
                   <tr
-                    key={member.contactId}
+                    key={member.id}
                     className="border-b border-zinc-100 dark:border-zinc-800/50 last:border-0"
                   >
                     <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">
@@ -142,7 +124,7 @@ export default async function ListDetailPage(props: PageProps<"/marketing/lists/
                     </td>
                     <td className="px-4 py-3 text-right">
                       <form action={removeContactAction} className="inline">
-                        <input type="hidden" name="contactId" value={member.contactId} />
+                        <input type="hidden" name="contactId" value={member.id} />
                         <button
                           type="submit"
                           className="text-sm text-red-600 hover:text-red-700 dark:text-red-400"

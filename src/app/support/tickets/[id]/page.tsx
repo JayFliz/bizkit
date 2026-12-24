@@ -1,13 +1,10 @@
-import { db } from "@/db";
 import {
-  tickets,
-  ticketComments,
-  ticketActivity,
-  contacts,
-  companies,
-  users,
-} from "@/db/schema";
-import { eq } from "drizzle-orm";
+  getTicketById,
+  getTicketComments,
+  getTicketActivities,
+  getUsers,
+} from "@/lib/api";
+import type { User } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -30,61 +27,32 @@ export default async function TicketDetailPage(
   const { id } = await props.params;
   const ticketId = Number(id);
 
-  const ticket = db.query.tickets.findFirst({
-    where: eq(tickets.id, ticketId),
-  }).sync();
+  const ticket = await getTicketById(ticketId, {
+    include: ["contact", "company", "assignee", "creator"],
+  });
   if (!ticket) notFound();
 
-  const company = ticket.companyId
-    ? db.query.companies.findFirst({
-        where: eq(companies.id, ticket.companyId),
-      }).sync()
-    : null;
+  const [allUsers, rawComments, rawActivity] = await Promise.all([
+    getUsers({ order: ["name ASC"] }),
+    getTicketComments({ where: { ticketId }, order: ["createdAt ASC"] }),
+    getTicketActivities({ where: { ticketId }, order: ["createdAt ASC"] }),
+  ]);
 
-  const contact = ticket.contactId
-    ? db.query.contacts.findFirst({
-        where: eq(contacts.id, ticket.contactId),
-      }).sync()
-    : null;
+  const userMap = new Map<number, User>(allUsers.map((u) => [u.id, u]));
 
-  const assignee = ticket.assignedTo
-    ? db.query.users.findFirst({
-        where: eq(users.id, ticket.assignedTo),
-      }).sync()
-    : null;
+  const comments = rawComments.map((c) => ({
+    ...c,
+    authorName: userMap.get(c.authorId)?.name ?? "Unknown",
+  }));
 
-  const allUsers = db.query.users.findMany({
-    columns: { id: true, name: true },
-    orderBy: (u, { asc }) => [asc(u.name)],
-  }).sync();
+  const activity = rawActivity.map((a) => ({
+    ...a,
+    actorName: userMap.get(a.actorId)?.name ?? "Unknown",
+  }));
 
-  const comments = db
-    .select({
-      id: ticketComments.id,
-      body: ticketComments.body,
-      createdAt: ticketComments.createdAt,
-      authorName: users.name,
-    })
-    .from(ticketComments)
-    .leftJoin(users, eq(ticketComments.authorId, users.id))
-    .where(eq(ticketComments.ticketId, ticketId))
-    .orderBy(ticketComments.createdAt)
-    .all();
-
-  const activity = db
-    .select({
-      id: ticketActivity.id,
-      action: ticketActivity.action,
-      oldValue: ticketActivity.oldValue,
-      newValue: ticketActivity.newValue,
-      createdAt: ticketActivity.createdAt,
-      actorName: users.name,
-    })
-    .from(ticketActivity)
-    .leftJoin(users, eq(ticketActivity.actorId, users.id))
-    .where(eq(ticketActivity.ticketId, ticketId))
-    .orderBy(ticketActivity.createdAt)
-    .all();
+  const contact = ticket.contact;
+  const company = ticket.company;
+  const assignee = ticket.assignee;
 
   return (
     <div className="space-y-6">
@@ -178,7 +146,7 @@ export default async function TicketDetailPage(
       <TicketActions
         ticketId={ticketId}
         status={ticket.status}
-        assignedTo={ticket.assignedTo}
+        assignedTo={ticket.assignedTo ?? null}
         allUsers={allUsers}
       />
 
@@ -197,7 +165,7 @@ export default async function TicketDetailPage(
               >
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                    {c.authorName ?? "Unknown"}
+                    {c.authorName}
                   </p>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {formatDateTime(c.createdAt)}
@@ -254,7 +222,7 @@ export default async function TicketDetailPage(
                 <div className="flex-1">
                   <p className="text-zinc-700 dark:text-zinc-300">
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                      {a.actorName ?? "Unknown"}
+                      {a.actorName}
                     </span>{" "}
                     {formatAction(a.action, a.oldValue, a.newValue)}
                   </p>
@@ -275,8 +243,8 @@ export default async function TicketDetailPage(
 
 function formatAction(
   action: string,
-  oldValue: string | null,
-  newValue: string | null
+  oldValue?: string | null,
+  newValue?: string | null
 ): string {
   switch (action) {
     case "created":

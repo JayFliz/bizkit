@@ -119,6 +119,7 @@ resource "aws_instance" "bizkit" {
     aws_region  = var.aws_region
     ssm_prefix  = var.ssm_prefix
     app_repo    = var.app_repo
+    api_repo    = var.api_repo
     resend_from = var.resend_from
     domain_name = var.domain_name
   })

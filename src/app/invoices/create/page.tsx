@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { getCompanies, getContacts } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -9,15 +9,14 @@ export default async function CreateInvoicePage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const companies = db.query.companies.findMany({
-    columns: { id: true, name: true },
-    orderBy: (c, { asc }) => [asc(c.name)],
-  }).sync();
-
-  const contacts = db.query.contacts.findMany({
-    columns: { id: true, firstName: true, lastName: true, companyId: true },
-    orderBy: (c, { asc }) => [asc(c.firstName)],
-  }).sync();
+  const companies = await getCompanies({
+    fields: { id: true, name: true },
+    order: ["name ASC"],
+  });
+  const contacts = await getContacts({
+    fields: { id: true, firstName: true, lastName: true, companyId: true },
+    order: ["firstName ASC"],
+  });
 
   return (
     <div className="space-y-6">
@@ -32,7 +31,7 @@ export default async function CreateInvoicePage() {
           </Link>
         }
       />
-      <InvoiceForm companies={companies} contacts={contacts} />
+      <InvoiceForm companies={companies} contacts={contacts.map(c => ({...c, companyId: c.companyId ?? null}))} />
     </div>
   );
 }

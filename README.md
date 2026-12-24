@@ -1,36 +1,129 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bizkit
 
-## Getting Started
+Small business toolkit — CRM, marketing, invoicing, and support. Built with Next.js 15 (App Router) and backed by the [Bizkit LoopBack API](../loopback/).
 
-First, run the development server:
+## Quick Start
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Both the LoopBack API and the Next.js frontend need to be running:
+
+```sh
+# Terminal 1 — start the API
+cd ../loopback
+npm start              # http://127.0.0.1:3000
+
+# Terminal 2 — start the frontend
+npm run dev -- -p 3001 # http://localhost:3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Run `npm run db:seed` once to create the local login users, then sign in with `admin@bizkit.app` / `password`. Auth uses iron-session — sessions are stored in encrypted cookies on the Next.js side.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How It Works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Bizkit is a Next.js App Router application where every page is a **server component**. Pages fetch data from the LoopBack REST API at build/request time using `fetch()`, and mutations go through **server actions** that call the API and revalidate Next.js caches.
 
-## Learn More
+```
+┌─────────────────────────────────┐     ┌──────────────────────────────┐
+│  Bizkit (Next.js 15)            │     │  LoopBack 4 API              │
+│                                 │     │                              │
+│  Browser ←→ Server Components   │────▶│  REST endpoints (41 routes)  │
+│               │                 │     │  OpenAPI spec + Scalar docs  │
+│          Server Actions         │────▶│  In-memory DB (data/db.json) │
+│               │                 │     │                              │
+│          iron-session (auth)    │     │  No auth layer — acts as     │
+│          revalidatePath (cache) │     │  headless data store         │
+└─────────────────────────────────┘     └──────────────────────────────┘
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Data Flow
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. **Reading data** — Server components call typed functions from `src/lib/api.ts` which `fetch()` the LoopBack API. LoopBack's filter syntax handles includes, where clauses, ordering, and pagination. Example: `getCompanies({include: ["contacts"], order: ["name ASC"]})`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2. **Writing data** — Client components submit forms to server actions (`src/actions/*.ts`). Actions call the API (POST/PATCH/DELETE), then `revalidatePath()` to refresh the page cache.
 
-## Deploy on Vercel
+3. **Auth** — Passwords are checked on the Next.js side against a local SQLite database, and the session is held by `iron-session`. The signed-in user is matched to an API user by email, so each login needs a user in both places. The LoopBack API has no auth — it acts as a trusted internal service.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Modules
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### CRM (`/crm/`)
+- **Contacts** — list with search, detail with activity timeline, create/edit
+- **Companies** — list with contact counts, detail with contacts + opportunities + activities
+- **Pipeline** — Kanban board with drag-and-drop stage transitions (identified → qualified → proposal → negotiation → won/lost)
+
+### Invoicing (`/invoices/`)
+- **Invoice list** — filter by status (draft, issued, paid, cancelled), computed totals from line items
+- **Invoice detail** — line items, payment history, status transitions (draft → issued → paid), record payments
+- **Create invoice** — company/contact selection, dynamic line item rows
+
+### Support (`/support/`)
+- **Ticket list** — filter by status (open, in_progress, closed)
+- **Ticket detail** — description, comments thread, activity audit log, status changes, assignment
+- **New ticket** — company/contact selection, auto-numbered (TK-001, TK-002, ...)
+
+### Marketing (`/marketing/`)
+- **Campaigns** — list with template/list/status, detail with delivery stats
+- **Email Templates** — block-based editor (heading, text, button, image, divider)
+- **Contact Lists** — manage members, add/remove contacts
+
+## Project Structure
+
+```
+src/
+├── app/
+│   ├── page.tsx                    # Dashboard — stats from /dashboard/stats API
+│   ├── layout.tsx                  # Root layout with sidebar + auth check
+│   ├── login/page.tsx              # Login form
+│   ├── crm/
+│   │   ├── contacts/               # List + [id] detail
+│   │   ├── companies/              # List + [id] detail
+│   │   └── pipeline/               # Kanban board
+│   ├── invoices/                   # List + [id] detail + create
+│   ├── support/tickets/            # List + [id] detail + new
+│   └── marketing/
+│       ├── campaigns/              # List + [id] detail
+│       ├── templates/              # List + [id] editor
+│       └── lists/                  # List + [id] members
+├── actions/
+│   ├── auth.ts                     # login/logout (iron-session, local)
+│   ├── crm.ts                      # contacts, companies, opportunities, activities
+│   ├── invoices.ts                 # invoices, line items, payments
+│   ├── support.ts                  # tickets, comments, activity log
+│   └── marketing.ts                # templates, campaigns, lists, send
+├── lib/
+│   ├── api.ts                      # Typed LoopBack API client (fetch wrapper)
+│   ├── auth.ts                     # iron-session config
+│   └── utils.ts                    # formatCurrency, formatDate, generateRef
+└── components/
+    ├── layout/                     # Sidebar, page header, logout button
+    └── ui/                         # Badge, stat card, shared components
+```
+
+## API Client
+
+All LoopBack API calls go through `src/lib/api.ts`. It exports typed async functions for every entity:
+
+```typescript
+// Fetch with LoopBack filter syntax
+const companies = await getCompanies({
+  include: ["contacts"],
+  where: { sector: "Technology" },
+  order: ["name ASC"],
+  limit: 10,
+});
+
+// Create
+const invoice = await createInvoice({ reference: "INV-001", status: "draft" });
+
+// Update
+await updateTicket(id, { status: "closed" });
+```
+
+The API base URL defaults to `http://127.0.0.1:3000` and can be overridden with the `LOOPBACK_API_URL` environment variable.
+
+## Stack
+
+- **Next.js 15** with App Router, server components, server actions
+- **TypeScript** throughout
+- **Tailwind CSS** for styling
+- **iron-session** for auth (encrypted cookies)
+- **Resend** for campaign email delivery (optional, needs `RESEND_API_KEY`)
+- **LoopBack 4 API** as the data layer (see `../loopback/`)

@@ -1,27 +1,32 @@
 @AGENTS.md
+@TECH_REQUIREMENTS.md
 
 # Bizkit - Small Business Toolkit
 
 ## Stack
 - Next.js 15 (App Router, server components, server actions)
-- Drizzle ORM + better-sqlite3 (data/bizkit.db)
+- LoopBack 4 REST API (`../loopback`) for all business data, via `src/lib/api.ts`
+- Drizzle ORM + better-sqlite3 (data/bizkit.db) for login credentials only
 - Tailwind CSS 4
 - iron-session for auth
 - TypeScript
 
 ## Dev Commands
-- `npm run dev` — start dev server
+- `cd ../loopback && npm start` — start the API on port 3000 (required)
+- `npm run dev -- -p 3001` — start dev server; set `LOOPBACK_API_URL` if the API is not on port 3000
 - `npm run build` — production build
-- `npm run db:seed` — reset and seed database
+- `npm run db:seed` — reset and seed the local SQLite database (login users)
 
 ## Auth
 - Login: admin@bizkit.app / password (also sarah@bizkit.app, mike@bizkit.app)
 - iron-session cookie: "bizkit-session"
+- Passwords are checked against SQLite; `session.userId` is the API's user id, matched on email. The two sets of ids differ.
 
 ## Architecture
 - `src/app/` — Next.js App Router pages
 - `src/actions/` — server actions (auth, crm, invoices, support, marketing)
-- `src/db/schema.ts` — Drizzle schema (all tables)
+- `src/lib/api.ts` — typed LoopBack client; `get*ById` returns `undefined` for a missing record and throws on other failures
+- `src/db/schema.ts` — Drizzle schema (only `users` is still read by the app)
 - `src/db/seed.ts` — database seeder
 - `src/components/` — UI components organized by module
 - `src/lib/auth.ts` — session config
@@ -36,3 +41,4 @@
 ## Drizzle Sync Queries
 This version of drizzle-orm wraps relational queries in `SQLiteSyncRelationalQuery`.
 Always call `.sync()` on `db.query.*.findFirst()` and `db.query.*.findMany()` results.
+Only `src/actions/auth.ts` still queries Drizzle; use `src/lib/api.ts` for everything else.

@@ -1,8 +1,12 @@
 "use server";
 
-import { db } from "@/db";
-import { invoices, invoiceLineItems, payments } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import {
+  createInvoice as apiCreateInvoice,
+  createLineItem,
+  createPayment as apiCreatePayment,
+  getInvoiceById,
+  updateInvoice,
+} from "@/lib/api";
 import { requireAuth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { generateRef } from "@/lib/utils";
@@ -12,23 +16,18 @@ export async function createInvoice(formData: FormData) {
   await requireAuth();
 
   const reference = generateRef("INV");
-  const result = db
-    .insert(invoices)
-    .values({
-      reference,
-      companyId: formData.get("companyId")
-        ? Number(formData.get("companyId"))
-        : undefined,
-      contactId: formData.get("contactId")
-        ? Number(formData.get("contactId"))
-        : undefined,
-      dueDate: (formData.get("dueDate") as string) || undefined,
-      notes: (formData.get("notes") as string) || undefined,
-      status: "draft",
-    })
-    .run();
-
-  const invoiceId = Number(result.lastInsertRowid);
+  const invoice = await apiCreateInvoice({
+    reference,
+    companyId: formData.get("companyId")
+      ? Number(formData.get("companyId"))
+      : undefined,
+    contactId: formData.get("contactId")
+      ? Number(formData.get("contactId"))
+      : undefined,
+    dueDate: (formData.get("dueDate") as string) || undefined,
+    notes: (formData.get("notes") as string) || undefined,
+    status: "draft",
+  });
 
   const descriptions = formData.getAll("lineDescription") as string[];
   const quantities = formData.getAll("lineQuantity") as string[];
@@ -36,19 +35,17 @@ export async function createInvoice(formData: FormData) {
 
   for (let i = 0; i < descriptions.length; i++) {
     if (descriptions[i]) {
-      db.insert(invoiceLineItems)
-        .values({
-          invoiceId,
-          description: descriptions[i],
-          quantity: Number(quantities[i]) || 1,
-          unitPrice: Number(prices[i]) || 0,
-        })
-        .run();
+      await createLineItem({
+        invoiceId: invoice.id,
+        description: descriptions[i],
+        quantity: Number(quantities[i]) || 1,
+        unitPrice: Number(prices[i]) || 0,
+      });
     }
   }
 
   revalidatePath("/invoices");
-  redirect(`/invoices/${invoiceId}`);
+  redirect(`/invoices/${invoice.id}`);
 }
 
 const validTransitions: Record<string, string[]> = {
@@ -60,9 +57,7 @@ const validTransitions: Record<string, string[]> = {
 export async function transitionInvoice(id: number, newStatus: string) {
   await requireAuth();
 
-  const invoice = db.query.invoices.findFirst({
-    where: eq(invoices.id, id),
-  }).sync();
+  const invoice = await getInvoiceById(id);
   if (!invoice) throw new Error("Invoice not found");
 
   const allowed = validTransitions[invoice.status] || [];
@@ -72,10 +67,7 @@ export async function transitionInvoice(id: number, newStatus: string) {
     );
   }
 
-  db.update(invoices)
-    .set({ status: newStatus as typeof invoices.$inferSelect.status })
-    .where(eq(invoices.id, id))
-    .run();
+  await updateInvoice(id, { status: newStatus });
 
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
@@ -88,30 +80,25 @@ export async function recordPayment(id: number, formData: FormData) {
   const method = (formData.get("method") as string) || undefined;
   const reference = (formData.get("reference") as string) || undefined;
 
-  db.insert(payments)
-    .values({ invoiceId: id, amount, method, reference })
-    .run();
+  await apiCreatePayment({ invoiceId: id, amount, method, reference });
 
-  const totalPaid = db
-    .select({ total: sql<number>`coalesce(sum(amount), 0)` })
-    .from(payments)
-    .where(eq(payments.invoiceId, id))
-    .get()!.total;
+  const invoice = await getInvoiceById(id, {
+    include: ["lineItems", "payments"],
+  });
 
-  const invoiceTotal = db
-    .select({
-      total: sql<number>`coalesce(sum(quantity * unit_price), 0)`,
-    })
-    .from(invoiceLineItems)
-    .where(eq(invoiceLineItems.invoiceId, id))
-    .get()!.total;
+  if (!invoice) throw new Error("Invoice not found");
+
+  const invoiceTotal = (invoice.lineItems ?? []).reduce(
+    (s, li) => s + li.quantity * li.unitPrice,
+    0
+  );
+  const totalPaid = (invoice.payments ?? []).reduce(
+    (s, p) => s + p.amount,
+    0
+  );
 
   const newStatus = totalPaid >= invoiceTotal ? "paid" : "partially_paid";
-
-  db.update(invoices)
-    .set({ status: newStatus })
-    .where(eq(invoices.id, id))
-    .run();
+  await updateInvoice(id, { status: newStatus });
 
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");

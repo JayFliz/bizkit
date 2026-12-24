@@ -1,8 +1,6 @@
-import { db } from "@/db";
-import { emailTemplates } from "@/db/schema";
+import { getEmailTemplates } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { desc } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatDate } from "@/lib/utils";
@@ -12,11 +10,7 @@ export default async function TemplatesPage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const templates = db
-    .select()
-    .from(emailTemplates)
-    .orderBy(desc(emailTemplates.updatedAt))
-    .all();
+  const templates = await getEmailTemplates({ order: "updatedAt DESC" });
 
   return (
     <div className="space-y-6">

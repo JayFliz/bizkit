@@ -1,6 +1,4 @@
-import { db } from "@/db";
-import { contacts, companies, activities, users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getContactById, getActivities, type Activity } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -17,40 +15,17 @@ export default async function ContactDetailPage(
 
   const { id } = await props.params;
 
-  const contact = db
-    .select({
-      id: contacts.id,
-      firstName: contacts.firstName,
-      lastName: contacts.lastName,
-      email: contacts.email,
-      phone: contacts.phone,
-      title: contacts.title,
-      companyId: contacts.companyId,
-      companyName: companies.name,
-      createdAt: contacts.createdAt,
-    })
-    .from(contacts)
-    .leftJoin(companies, eq(contacts.companyId, companies.id))
-    .where(eq(contacts.id, Number(id)))
-    .get();
+  const contact = await getContactById(Number(id), {
+    include: ["company"],
+  });
 
   if (!contact) notFound();
 
-  const activityList = db
-    .select({
-      id: activities.id,
-      type: activities.type,
-      subject: activities.subject,
-      body: activities.body,
-      date: activities.date,
-      userName: users.name,
-    })
-    .from(activities)
-    .leftJoin(users, eq(activities.userId, users.id))
-    .where(eq(activities.contactId, contact.id))
-    .orderBy(activities.date)
-    .all()
-    .reverse();
+  const activityList = await getActivities({
+    where: { contactId: contact.id },
+    include: ["user"],
+    order: ["date DESC"],
+  });
 
   const typeColors: Record<
     string,
@@ -86,7 +61,7 @@ export default async function ContactDetailPage(
 
       <PageHeader
         title={`${contact.firstName} ${contact.lastName}`}
-        description={[contact.title, contact.companyName]
+        description={[contact.title, contact.company?.name]
           .filter(Boolean)
           .join(" at ")}
       />
@@ -135,7 +110,7 @@ export default async function ContactDetailPage(
                     href={`/crm/companies/${contact.companyId}`}
                     className="text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                   >
-                    {contact.companyName}
+                    {contact.company?.name}
                   </Link>
                 ) : (
                   <span className="text-zinc-400">No company</span>
@@ -172,7 +147,7 @@ export default async function ContactDetailPage(
 
             {activityList.length > 0 ? (
               <div className="space-y-4">
-                {activityList.map((activity) => (
+                {activityList.map((activity: Activity) => (
                   <div
                     key={activity.id}
                     className="flex gap-3 rounded-lg border border-zinc-100 p-3 dark:border-zinc-800"
@@ -192,7 +167,7 @@ export default async function ContactDetailPage(
                         </p>
                       )}
                       <p className="mt-1 text-xs text-zinc-500">
-                        {activity.userName} &middot;{" "}
+                        {activity.user?.name} &middot;{" "}
                         {formatDateTime(activity.date)}
                       </p>
                     </div>

@@ -1,8 +1,6 @@
-import { db } from "@/db";
-import { campaigns, emailTemplates, contactLists } from "@/db/schema";
+import { getCampaigns, getEmailTemplates, getContactLists } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -21,26 +19,13 @@ export default async function CampaignsPage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const allCampaigns = db
-    .select({
-      id: campaigns.id,
-      name: campaigns.name,
-      status: campaigns.status,
-      templateId: campaigns.templateId,
-      templateName: emailTemplates.name,
-      listId: campaigns.listId,
-      listName: contactLists.name,
-      sentAt: campaigns.sentAt,
-      createdAt: campaigns.createdAt,
-    })
-    .from(campaigns)
-    .leftJoin(emailTemplates, eq(campaigns.templateId, emailTemplates.id))
-    .leftJoin(contactLists, eq(campaigns.listId, contactLists.id))
-    .orderBy(desc(campaigns.createdAt))
-    .all();
+  const allCampaigns = await getCampaigns({
+    include: ["template", "list"],
+    order: "createdAt DESC",
+  });
 
-  const templates = db.select().from(emailTemplates).all();
-  const lists = db.select().from(contactLists).all();
+  const templates = await getEmailTemplates();
+  const lists = await getContactLists();
 
   return (
     <div className="space-y-6">
@@ -152,10 +137,10 @@ export default async function CampaignsPage() {
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                    {c.templateName ?? "--"}
+                    {c.template?.name ?? "--"}
                   </td>
                   <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                    {c.listName ?? "--"}
+                    {c.list?.name ?? "--"}
                   </td>
                   <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                     {c.sentAt ? formatDate(c.sentAt) : "--"}
