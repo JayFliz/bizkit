@@ -1,0 +1,56 @@
+{
+  "name": "bizkit-lb",
+  "version": "0.0.1",
+  "description": "Bizkit small business toolkit",
+  "keywords": [
+    "loopback-application",
+    "loopback"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "engines": {
+    "node": "20 || 22 || 24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "clean": "rimraf dist *.tsbuildinfo .eslintcache",
+    "pretest": "npm run rebuild",
+    "openapi-spec": "node ./dist/openapi-spec",
+    "prestart": "npm run rebuild",
+    "start": "node -r source-map-support/register .",
+    "prepare": "npm run build",
+    "rebuild": "npm run clean && npm run build",
+    "seed": "node ./dist/seed.js"
+  },
+  "repository": {
+    "type": "git"
+  },
+  "author": "Jay Greasley <jay@fliz.co.uk>",
+  "license": "",
+  "files": [
+    "README.md",
+    "dist",
+    "src",
+    "!*/__tests__"
+  ],
+  "dependencies": {
+    "@loopback/authentication": "^12.0.17",
+    "@loopback/authentication-jwt": "^0.16.17",
+    "@loopback/boot": "^8.0.16",
+    "@loopback/core": "^7.0.15",
+    "@loopback/repository": "^8.0.15",
+    "@loopback/rest": "^15.0.16",
+    "@loopback/rest-explorer": "^8.0.16",
+    "@loopback/security": "^0.12.16",
+    "tslib": "^2.0.0"
+  },
+  "devDependencies": {
+    "@loopback/testlab": "^8.0.15",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.19.43",
+    "rimraf": "^5.0.10",
+    "source-map-support": "^0.5.21",
+    "typescript": "~5.2.2"
+  }
+}
