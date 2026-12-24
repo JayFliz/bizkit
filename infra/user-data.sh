@@ -50,7 +50,7 @@ NODE_ENV=production
 SESSION_SECRET=$SESSION_SECRET
 RESEND_API_KEY=$RESEND_API_KEY
 RESEND_FROM=${resend_from}
-LOOPBACK_API_URL=http://127.0.0.1:3001
+LOOPBACK_API_URL=http://127.0.0.1:4000
 COOKIE_SECURE=${ domain_name != "" ? "true" : "false" }
 ENVEOF
 chown bizkit:bizkit apps/web/.env
@@ -62,7 +62,7 @@ sudo -u bizkit mkdir -p apps/web/data
 sudo -u bizkit npm run seed
 sudo -u bizkit npm run build
 
-# --- pm2 ecosystem file (Next.js on 3000, API on 3001, reachable only from this server) ---
+# --- pm2 ecosystem file (Next.js on 3000, API on 4000, reachable only from this server) ---
 sudo -u bizkit tee ecosystem.config.cjs > /dev/null <<'PMEOF'
 module.exports = {
   apps: [
@@ -73,7 +73,7 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         HOST: '127.0.0.1',
-        PORT: 3001,
+        PORT: 4000,
       },
     },
     {

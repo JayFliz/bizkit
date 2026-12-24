@@ -7,7 +7,7 @@ Small business toolkit — CRM, marketing, invoicing, and support. Built with Ne
 ```sh
 npm run setup   # install both apps
 npm run seed    # create demo data and login users (replaces existing data)
-npm run dev     # API on http://127.0.0.1:3001, site on http://localhost:3000
+npm run dev     # API on http://127.0.0.1:4000, site on http://localhost:3000
 ```
 
 If port 3000 is busy, Next.js picks the next free port and prints it. Sign in with `admin@bizkit.app` / `password`.
@@ -122,7 +122,7 @@ const invoice = await createInvoice({ reference: "INV-001", status: "draft" });
 await updateTicket(id, { status: "closed" });
 ```
 
-The API base URL defaults to `http://127.0.0.1:3001` and can be overridden with the `LOOPBACK_API_URL` environment variable. See `apps/web/.env.example` for all settings.
+The API base URL defaults to `http://127.0.0.1:4000` and can be overridden with the `LOOPBACK_API_URL` environment variable. See `apps/web/.env.example` for all settings.
 
 ## Stack
 

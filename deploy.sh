@@ -30,7 +30,7 @@ NODE_ENV=production
 SESSION_SECRET=\$SESSION_SECRET
 RESEND_API_KEY=\$RESEND_API_KEY
 RESEND_FROM=Bizkit <bizkit@fliz.co.uk>
-LOOPBACK_API_URL=http://127.0.0.1:3001
+LOOPBACK_API_URL=http://127.0.0.1:4000
 EOF
 sudo chmod 600 "\$APP_DIR/apps/web/.env"
 
@@ -45,14 +45,14 @@ if ! sudo test -f apps/web/data/bizkit.db; then
 fi
 sudo -u bizkit npm run build
 
-# pm2 ecosystem (Next.js on 3000, API on 3001, reachable only from this server)
+# pm2 ecosystem (Next.js on 3000, API on 4000, reachable only from this server)
 sudo -u bizkit tee "\$APP_DIR/ecosystem.config.cjs" > /dev/null <<'PMEOF'
 module.exports = {
   apps: [{
     name: 'bizkit-api',
     cwd: '/home/bizkit/app/apps/api',
     script: 'dist/index.js',
-    env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: 3001 },
+    env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: 4000 },
   }, {
     name: 'bizkit',
     cwd: '/home/bizkit/app/apps/web',

@@ -5,7 +5,7 @@
 
 One repo, two apps, each with its own `package.json` and lockfile:
 - `apps/web` — Next.js front end (port 3000). `src/` paths below are inside it.
-- `apps/api` — LoopBack 4 API holding all business data (port 3001). See `apps/api/CLAUDE.md`.
+- `apps/api` — LoopBack 4 API holding all business data (port 4000). See `apps/api/CLAUDE.md`.
 
 ## Stack
 - Next.js 16 (App Router, server components, server actions)
