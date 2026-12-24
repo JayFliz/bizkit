@@ -1,4 +1,4 @@
-import { getOpportunities, getCompanies, getContacts } from "@/lib/api";
+import { getOpportunities, getCompanies, getContacts } from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";

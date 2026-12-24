@@ -1,5 +1,6 @@
-import { getInvoices } from "@/lib/api";
+import { getInvoices } from "@/services/invoicing";
 import { getSession } from "@/lib/auth";
+import { calculateInvoiceTotal } from "@/lib/invoiceTotal";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
@@ -39,10 +40,7 @@ export default async function InvoicesPage(props: PageProps<"/invoices">) {
     dueDate: inv.dueDate,
     createdAt: inv.createdAt,
     companyName: inv.company?.name,
-    total: (inv.lineItems ?? []).reduce(
-      (s, li) => s + li.quantity * li.unitPrice,
-      0
-    ),
+    total: calculateInvoiceTotal(inv.lineItems),
   }));
 
   return (

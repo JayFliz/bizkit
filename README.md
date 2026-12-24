@@ -1,6 +1,6 @@
 # Bizkit
 
-Small business toolkit — CRM, marketing, invoicing, and support. Built with Next.js 15 (App Router) and backed by the [Bizkit LoopBack API](../loopback/).
+Small business toolkit — CRM, marketing, invoicing, and support. Built with Next.js 16 (App Router) and backed by the [Bizkit LoopBack API](../loopback/).
 
 ## Quick Start
 
@@ -23,7 +23,7 @@ Bizkit is a Next.js App Router application where every page is a **server compon
 
 ```
 ┌─────────────────────────────────┐     ┌──────────────────────────────┐
-│  Bizkit (Next.js 15)            │     │  LoopBack 4 API              │
+│  Bizkit (Next.js 16)            │     │  LoopBack 4 API              │
 │                                 │     │                              │
 │  Browser ←→ Server Components   │────▶│  REST endpoints (41 routes)  │
 │               │                 │     │  OpenAPI spec + Scalar docs  │
@@ -36,7 +36,7 @@ Bizkit is a Next.js App Router application where every page is a **server compon
 
 ### Data Flow
 
-1. **Reading data** — Server components call typed functions from `src/lib/api.ts` which `fetch()` the LoopBack API. LoopBack's filter syntax handles includes, where clauses, ordering, and pagination. Example: `getCompanies({include: ["contacts"], order: ["name ASC"]})`.
+1. **Reading data** — Server components call typed functions from `src/services/` which `fetch()` the LoopBack API. LoopBack's filter syntax handles includes, where clauses, ordering, and pagination. Example: `getCompanies({include: ["contacts"], order: ["name ASC"]})`.
 
 2. **Writing data** — Client components submit forms to server actions (`src/actions/*.ts`). Actions call the API (POST/PATCH/DELETE), then `revalidatePath()` to refresh the page cache.
 
@@ -45,7 +45,7 @@ Bizkit is a Next.js App Router application where every page is a **server compon
 ## Modules
 
 ### CRM (`/crm/`)
-- **Contacts** — list with search, detail with activity timeline, create/edit
+- **Contacts** — list with search, detail with activity timeline, create
 - **Companies** — list with contact counts, detail with contacts + opportunities + activities
 - **Pipeline** — Kanban board with drag-and-drop stage transitions (identified → qualified → proposal → negotiation → won/lost)
 
@@ -88,8 +88,11 @@ src/
 │   ├── invoices.ts                 # invoices, line items, payments
 │   ├── support.ts                  # tickets, comments, activity log
 │   └── marketing.ts                # templates, campaigns, lists, send
+├── services/                       # Typed calls per domain, email sending
+├── types/                          # Shared domain types
 ├── lib/
-│   ├── api.ts                      # Typed LoopBack API client (fetch wrapper)
+│   ├── apiClient.ts                # LoopBack HTTP client (fetch wrapper)
+│   ├── config.ts                   # Environment variables
 │   ├── auth.ts                     # iron-session config
 │   └── utils.ts                    # formatCurrency, formatDate, generateRef
 └── components/
@@ -99,7 +102,7 @@ src/
 
 ## API Client
 
-All LoopBack API calls go through `src/lib/api.ts`. It exports typed async functions for every entity:
+All LoopBack API calls go through `src/services/`, which exports typed async functions for every entity:
 
 ```typescript
 // Fetch with LoopBack filter syntax
@@ -117,11 +120,11 @@ const invoice = await createInvoice({ reference: "INV-001", status: "draft" });
 await updateTicket(id, { status: "closed" });
 ```
 
-The API base URL defaults to `http://127.0.0.1:3000` and can be overridden with the `LOOPBACK_API_URL` environment variable.
+The API base URL defaults to `http://127.0.0.1:3000` and can be overridden with the `LOOPBACK_API_URL` environment variable. See `.env.example` for all settings.
 
 ## Stack
 
-- **Next.js 15** with App Router, server components, server actions
+- **Next.js 16** with App Router, server components, server actions
 - **TypeScript** throughout
 - **Tailwind CSS** for styling
 - **iron-session** for auth (encrypted cookies)

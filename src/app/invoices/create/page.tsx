@@ -1,4 +1,4 @@
-import { getCompanies, getContacts } from "@/lib/api";
+import { getCompanies, getContacts } from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -9,14 +9,16 @@ export default async function CreateInvoicePage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const companies = await getCompanies({
+  const [companies, contacts] = await Promise.all([
+    getCompanies({
     fields: { id: true, name: true },
     order: ["name ASC"],
-  });
-  const contacts = await getContacts({
+  }),
+    getContacts({
     fields: { id: true, firstName: true, lastName: true, companyId: true },
     order: ["firstName ASC"],
-  });
+  }),
+  ]);
 
   return (
     <div className="space-y-6">

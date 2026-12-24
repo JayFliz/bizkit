@@ -1,4 +1,6 @@
-import { getDashboardStats, getOpportunities, getTickets } from "@/lib/api";
+import { getDashboardStats } from "@/services/dashboard";
+import { getOpportunities } from "@/services/crm";
+import { getTickets } from "@/services/support";
 import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -10,17 +12,17 @@ export default async function Dashboard() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const stats = await getDashboardStats();
-
-  const recentOpps = await getOpportunities({
+  const [stats, recentOpps, recentTickets] = await Promise.all([
+    getDashboardStats(),
+    getOpportunities({
     order: ["createdAt DESC"],
     limit: 5,
-  });
-
-  const recentTickets = await getTickets({
+  }),
+    getTickets({
     order: ["createdAt DESC"],
     limit: 5,
-  });
+  }),
+  ]);
 
   const stageColors: Record<string, "primary" | "warning" | "success" | "danger" | "info" | "default"> = {
     identified: "default",

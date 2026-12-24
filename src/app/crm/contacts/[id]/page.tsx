@@ -1,4 +1,5 @@
-import { getContactById, getActivities, type Activity } from "@/lib/api";
+import { getContactById, getActivities } from "@/services/crm";
+import type { Activity } from "@/types/crm";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -23,7 +24,7 @@ export default async function ContactDetailPage(
 
   const activityList = await getActivities({
     where: { contactId: contact.id },
-    include: ["user"],
+    include: [{ relation: "user", scope: { fields: { id: true, name: true } } }],
     order: ["date DESC"],
   });
 

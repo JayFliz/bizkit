@@ -2,9 +2,9 @@ import {
   getTicketById,
   getTicketComments,
   getTicketActivities,
-  getUsers,
-} from "@/lib/api";
-import type { User } from "@/lib/api";
+} from "@/services/support";
+import { getUsers } from "@/services/users";
+import type { User } from "@/types/user";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -28,7 +28,11 @@ export default async function TicketDetailPage(
   const ticketId = Number(id);
 
   const ticket = await getTicketById(ticketId, {
-    include: ["contact", "company", "assignee", "creator"],
+    include: [
+      "contact",
+      "company",
+      { relation: "assignee", scope: { fields: { id: true, name: true } } },
+    ],
   });
   if (!ticket) notFound();
 
@@ -147,7 +151,7 @@ export default async function TicketDetailPage(
         ticketId={ticketId}
         status={ticket.status}
         assignedTo={ticket.assignedTo ?? null}
-        allUsers={allUsers}
+        allUsers={allUsers.map(({ id, name }) => ({ id, name }))}
       />
 
       {/* Comments */}

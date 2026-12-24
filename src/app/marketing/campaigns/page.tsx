@@ -1,4 +1,8 @@
-import { getCampaigns, getEmailTemplates, getContactLists } from "@/lib/api";
+import {
+  getCampaigns,
+  getEmailTemplates,
+  getContactLists,
+} from "@/services/marketing";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -19,13 +23,14 @@ export default async function CampaignsPage() {
   const session = await getSession();
   if (!session.isLoggedIn) redirect("/login");
 
-  const allCampaigns = await getCampaigns({
+  const [allCampaigns, templates, lists] = await Promise.all([
+    getCampaigns({
     include: ["template", "list"],
     order: "createdAt DESC",
-  });
-
-  const templates = await getEmailTemplates();
-  const lists = await getContactLists();
+  }),
+    getEmailTemplates(),
+    getContactLists(),
+  ]);
 
   return (
     <div className="space-y-6">

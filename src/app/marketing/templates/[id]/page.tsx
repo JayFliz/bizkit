@@ -1,4 +1,4 @@
-import { getEmailTemplateById } from "@/lib/api";
+import { getEmailTemplateById } from "@/services/marketing";
 import { getSession } from "@/lib/auth";
 import { fromTemplateContent } from "@/lib/templateBlocks";
 import { redirect, notFound } from "next/navigation";

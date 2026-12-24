@@ -7,9 +7,11 @@ import {
   updateTicket,
   createTicketComment,
   createTicketActivity,
-  getUserById,
-} from "@/lib/api";
+} from "@/services/support";
+import { getUserById } from "@/services/users";
+import { requireCrmRecords } from "@/services/crm";
 import { requireAuth } from "@/lib/auth";
+import { getFormId } from "@/lib/formId";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -23,16 +25,15 @@ async function nextTicketNumber(): Promise<string> {
 export async function createTicket(formData: FormData) {
   const session = await requireAuth();
 
+  const companyId = getFormId(formData, "companyId");
+  const contactId = getFormId(formData, "contactId");
+  await requireCrmRecords({ companyId, contactId });
   const ticket = await apiCreateTicket({
     ticketNumber: await nextTicketNumber(),
     subject: formData.get("subject") as string,
     body: formData.get("body") as string,
-    contactId: formData.get("contactId")
-      ? Number(formData.get("contactId"))
-      : undefined,
-    companyId: formData.get("companyId")
-      ? Number(formData.get("companyId"))
-      : undefined,
+    contactId,
+    companyId,
     createdBy: session.userId,
   });
 
@@ -69,7 +70,12 @@ export async function updateTicketStatus(ticketId: number, status: string) {
 export async function assignTicket(ticketId: number, assigneeId: number) {
   const session = await requireAuth();
 
-  const user = await getUserById(assigneeId);
+  const [ticket, user] = await Promise.all([
+    getTicketById(ticketId),
+    getUserById(assigneeId),
+  ]);
+  if (!ticket) throw new Error("Ticket not found");
+  if (!user) throw new Error("User not found");
 
   await updateTicket(ticketId, { assignedTo: assigneeId });
 
@@ -77,7 +83,7 @@ export async function assignTicket(ticketId: number, assigneeId: number) {
     ticketId,
     actorId: session.userId,
     action: "assigned",
-    newValue: user?.name ?? String(assigneeId),
+    newValue: user.name,
   });
 
   revalidatePath(`/support/tickets/${ticketId}`);
@@ -85,6 +91,8 @@ export async function assignTicket(ticketId: number, assigneeId: number) {
 
 export async function addComment(ticketId: number, formData: FormData) {
   const session = await requireAuth();
+
+  if (!(await getTicketById(ticketId))) throw new Error("Ticket not found");
 
   await createTicketComment({
     ticketId,

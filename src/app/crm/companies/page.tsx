@@ -1,4 +1,4 @@
-import { getCompanies } from "@/lib/api";
+import { getCompanies } from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";

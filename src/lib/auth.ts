@@ -1,5 +1,7 @@
 import { getIronSession, SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
+import { SESSION_COOKIE_NAME } from "@/constants/session";
+import { config } from "@/lib/config";
 
 export type SessionData = {
   userId: number;
@@ -10,12 +12,10 @@ export type SessionData = {
 };
 
 const sessionOptions: SessionOptions = {
-  password:
-    process.env.SESSION_SECRET ||
-    "complex_password_at_least_32_characters_long_for_dev",
-  cookieName: "bizkit-session",
+  password: config.sessionSecret,
+  cookieName: SESSION_COOKIE_NAME,
   cookieOptions: {
-    secure: process.env.COOKIE_SECURE === "true",
+    secure: config.cookieSecure,
     httpOnly: true,
     sameSite: "lax" as const,
   },

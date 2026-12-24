@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateTemplate } from "@/actions/marketing";
-import type { Block } from "@/lib/templateBlocks";
+import type { Block } from "@/types/marketing";
 
 
 export function TemplateEditor({

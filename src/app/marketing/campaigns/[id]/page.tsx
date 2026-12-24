@@ -1,4 +1,4 @@
-import { getCampaignById, getCampaignStats } from "@/lib/api";
+import { getCampaignById, getCampaignStats } from "@/services/marketing";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -51,7 +51,7 @@ export default async function CampaignDetailPage(props: PageProps<"/marketing/ca
             {campaign.status}
           </Badge>
         </div>
-        {campaign.status === "draft" && (
+        {["draft", "failed"].includes(campaign.status) && (
           <SendCampaignButton campaignId={campaign.id} />
         )}
       </div>

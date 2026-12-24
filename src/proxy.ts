@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { SESSION_COOKIE_NAME } from "@/constants/session";
 
 export function proxy(request: NextRequest) {
-  const session = request.cookies.get("bizkit-session");
+  const session = request.cookies.get(SESSION_COOKIE_NAME);
   const isLoginPage = request.nextUrl.pathname === "/login";
 
   if (!session && !isLoginPage) {

@@ -1,4 +1,5 @@
-import { contains, getContacts, getCompanies } from "@/lib/api";
+import { contains } from "@/lib/apiClient";
+import { getContacts, getCompanies } from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -25,9 +26,9 @@ export default async function ContactsPage(props: PageProps<"/crm/contacts">) {
   if (q) {
     filter.where = {
       or: [
-        { firstName: contains(q) },
-        { lastName: contains(q) },
-        { email: contains(q) },
+        contains("firstName", q),
+        contains("lastName", q),
+        contains("email", q),
       ],
     };
   }

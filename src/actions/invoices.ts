@@ -6,8 +6,11 @@ import {
   createPayment as apiCreatePayment,
   getInvoiceById,
   updateInvoice,
-} from "@/lib/api";
+} from "@/services/invoicing";
+import { requireCrmRecords } from "@/services/crm";
 import { requireAuth } from "@/lib/auth";
+import { getFormId } from "@/lib/formId";
+import { calculateInvoiceTotal } from "@/lib/invoiceTotal";
 import { revalidatePath } from "next/cache";
 import { generateRef } from "@/lib/utils";
 import { redirect } from "next/navigation";
@@ -15,15 +18,14 @@ import { redirect } from "next/navigation";
 export async function createInvoice(formData: FormData) {
   await requireAuth();
 
+  const companyId = getFormId(formData, "companyId");
+  const contactId = getFormId(formData, "contactId");
+  await requireCrmRecords({ companyId, contactId });
   const reference = generateRef("INV");
   const invoice = await apiCreateInvoice({
     reference,
-    companyId: formData.get("companyId")
-      ? Number(formData.get("companyId"))
-      : undefined,
-    contactId: formData.get("contactId")
-      ? Number(formData.get("contactId"))
-      : undefined,
+    companyId,
+    contactId,
     dueDate: (formData.get("dueDate") as string) || undefined,
     notes: (formData.get("notes") as string) || undefined,
     status: "draft",
@@ -80,6 +82,7 @@ export async function recordPayment(id: number, formData: FormData) {
   const method = (formData.get("method") as string) || undefined;
   const reference = (formData.get("reference") as string) || undefined;
 
+  if (!(await getInvoiceById(id))) throw new Error("Invoice not found");
   await apiCreatePayment({ invoiceId: id, amount, method, reference });
 
   const invoice = await getInvoiceById(id, {
@@ -88,10 +91,7 @@ export async function recordPayment(id: number, formData: FormData) {
 
   if (!invoice) throw new Error("Invoice not found");
 
-  const invoiceTotal = (invoice.lineItems ?? []).reduce(
-    (s, li) => s + li.quantity * li.unitPrice,
-    0
-  );
+  const invoiceTotal = calculateInvoiceTotal(invoice.lineItems);
   const totalPaid = (invoice.payments ?? []).reduce(
     (s, p) => s + p.amount,
     0

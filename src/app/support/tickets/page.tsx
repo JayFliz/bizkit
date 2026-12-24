@@ -1,4 +1,4 @@
-import { getTickets } from "@/lib/api";
+import { getTickets } from "@/services/support";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -24,7 +24,10 @@ export default async function TicketsPage(
   const statusFilter = typeof sp?.status === "string" ? sp.status : "all";
 
   const filter: Record<string, unknown> = {
-    include: ["contact", "company", "assignee"],
+    include: [
+      "contact",
+      { relation: "assignee", scope: { fields: { id: true, name: true } } },
+    ],
     order: ["createdAt DESC"],
   };
   if (statusFilter !== "all") {

@@ -1,4 +1,5 @@
-import { getContactListById, getContacts } from "@/lib/api";
+import { getContactListById } from "@/services/marketing";
+import { getContacts } from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";

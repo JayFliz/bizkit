@@ -14,17 +14,18 @@ import {
   getCampaignStats,
   getEmailTemplateById,
   getContactListById,
-  getContacts,
-} from "@/lib/api";
+} from "@/services/marketing";
+import { getContactsByIds, requireCrmRecords } from "@/services/crm";
+import { createMailer, renderTemplate } from "@/services/email";
+import type { Block } from "@/types/marketing";
 import { requireAuth } from "@/lib/auth";
+import { getFormId } from "@/lib/formId";
 import {
-  type Block,
   fromTemplateContent,
   toTemplateContent,
 } from "@/lib/templateBlocks";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Resend } from "resend";
 
 export async function createTemplate(formData: FormData) {
   await requireAuth();
@@ -57,14 +58,18 @@ export async function updateTemplate(
 
 export async function createCampaign(formData: FormData) {
   await requireAuth();
+  const templateId = getFormId(formData, "templateId");
+  const listId = getFormId(formData, "listId");
+  if (templateId && !(await getEmailTemplateById(templateId))) {
+    throw new Error("Template not found");
+  }
+  if (listId && !(await getContactListById(listId))) {
+    throw new Error("Contact list not found");
+  }
   const campaign = await apiCreateCampaign({
     name: formData.get("name") as string,
-    templateId: formData.get("templateId")
-      ? Number(formData.get("templateId"))
-      : undefined,
-    listId: formData.get("listId")
-      ? Number(formData.get("listId"))
-      : undefined,
+    templateId,
+    listId,
     status: "draft",
   });
 
@@ -86,6 +91,10 @@ export async function createList(formData: FormData) {
 
 export async function addContactToList(listId: number, contactId: number) {
   await requireAuth();
+  if (!(await getContactListById(listId))) {
+    throw new Error("Contact list not found");
+  }
+  await requireCrmRecords({ contactId });
   await apiAddContact(listId, contactId);
   revalidatePath(`/marketing/lists/${listId}`);
 }
@@ -96,32 +105,13 @@ export async function removeContactFromList(listId: number, contactId: number) {
   revalidatePath(`/marketing/lists/${listId}`);
 }
 
-function renderTemplate(blocks: Block[]): string {
-  const parts = blocks.map((block) => {
-    switch (block.type) {
-      case "heading":
-        return `<h2 style="margin:0 0 16px;font-size:24px;color:#111">${block.content ?? ""}</h2>`;
-      case "text":
-        return `<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:#333">${block.content ?? ""}</p>`;
-      case "button":
-        return `<p style="margin:0 0 16px"><a href="${block.url ?? "#"}" style="display:inline-block;padding:12px 24px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:6px;font-size:16px">${block.content ?? ""}</a></p>`;
-      case "image":
-        return `<img src="${block.url ?? ""}" alt="${block.alt ?? ""}" style="max-width:100%;margin:0 0 16px;border-radius:6px" />`;
-      case "divider":
-        return `<hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0" />`;
-      default:
-        return `<p>${block.content ?? ""}</p>`;
-    }
-  });
-  return `<div style="max-width:600px;margin:0 auto;font-family:sans-serif;padding:24px">${parts.join("")}</div>`;
-}
-
 export async function sendCampaign(campaignId: number) {
   await requireAuth();
 
   const campaign = await getCampaignById(campaignId);
   if (!campaign) throw new Error("Campaign not found");
-  if (campaign.status !== "draft") throw new Error("Campaign already sent");
+  // A failed campaign reached nobody, so it is safe to send again.
+  if (!["draft", "failed"].includes(campaign.status)) throw new Error("Campaign already sent");
   if (!campaign.templateId || !campaign.listId) throw new Error("Campaign needs a template and contact list");
 
   const template = await getEmailTemplateById(campaign.templateId);
@@ -133,49 +123,29 @@ export async function sendCampaign(campaignId: number) {
   if (!list) throw new Error("Contact list not found");
   const memberContactIds = (list.members ?? []).map((m) => m.contactId);
 
-  let recipients: { email?: string; firstName: string; lastName: string }[] = [];
-  if (memberContactIds.length > 0) {
-    const contacts = await getContacts({
-      where: { id: { inq: memberContactIds } },
-    });
-    recipients = contacts.filter((c) => c.email);
-  }
+  const contacts = await getContactsByIds(memberContactIds);
+  const addresses = contacts.flatMap((c) => (c.email ? [c.email] : []));
+  if (addresses.length === 0) throw new Error("No contacts with email addresses in this list");
 
-  if (recipients.length === 0) throw new Error("No contacts with email addresses in this list");
-
-  await apiUpdateCampaign(campaignId, { status: "sending" });
-
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const from = process.env.RESEND_FROM ?? "Bizkit <noreply@bizkit.app>";
+  // Created before the status changes, so a missing key can't strand the campaign.
+  const sendMail = createMailer();
   const html = renderTemplate(fromTemplateContent(template.content));
 
-  let sent = 0;
-  let bounced = 0;
+  await apiUpdateCampaign(campaignId, { status: "sending" });
+  const { sent, rejected } = await sendMail(addresses, template.subject, html);
 
-  for (const recipient of recipients) {
-    try {
-      await resend.emails.send({
-        from,
-        to: recipient.email!,
-        subject: template.subject,
-        html,
-      });
-      sent++;
-    } catch {
-      bounced++;
-    }
-  }
-
-  await apiUpdateCampaign(campaignId, {
-    status: "sent",
-    sentAt: new Date().toISOString(),
-  });
+  await apiUpdateCampaign(
+    campaignId,
+    sent > 0
+      ? { status: "sent", sentAt: new Date().toISOString() }
+      : { status: "failed" }
+  );
 
   const stats = await getCampaignStats({
     where: { campaignId },
   });
   if (stats.length > 0) {
-    await updateCampaignStats(stats[0].id, { sent, delivered: sent, bounced });
+    await updateCampaignStats(stats[0].id, { sent, delivered: sent, bounced: rejected });
   }
 
   revalidatePath(`/marketing/campaigns/${campaignId}`);

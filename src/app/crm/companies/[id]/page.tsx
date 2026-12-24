@@ -1,4 +1,8 @@
-import { getCompanyById, getOpportunities, getActivities } from "@/lib/api";
+import {
+  getCompanyById,
+  getOpportunities,
+  getActivities,
+} from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -35,7 +39,10 @@ export default async function CompanyDetailPage(
 
   const recentActivities = await getActivities({
     where: { companyId: company.id },
-    include: ["user", "contact"],
+    include: [
+      { relation: "user", scope: { fields: { id: true, name: true } } },
+      "contact",
+    ],
     order: ["date DESC"],
     limit: 10,
   });

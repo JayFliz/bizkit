@@ -1,5 +1,6 @@
-import { getInvoiceById } from "@/lib/api";
+import { getInvoiceById } from "@/services/invoicing";
 import { getSession } from "@/lib/auth";
+import { calculateInvoiceTotal } from "@/lib/invoiceTotal";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -41,10 +42,7 @@ export default async function InvoiceDetailPage(
   const lineItems = invoice.lineItems ?? [];
   const invoicePayments = invoice.payments ?? [];
 
-  const total = lineItems.reduce(
-    (sum: number, li) => sum + li.quantity * li.unitPrice,
-    0
-  );
+  const total = calculateInvoiceTotal(lineItems);
 
   const totalPaid = invoicePayments.reduce((sum: number, p) => sum + p.amount, 0);
 

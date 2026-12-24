@@ -1,4 +1,4 @@
-import { getCompanies, getContacts } from "@/lib/api";
+import { getCompanies, getContacts } from "@/services/crm";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,8 +10,11 @@ export default async function NewTicketPage() {
   if (!session.isLoggedIn) redirect("/login");
 
   const [companies, contacts] = await Promise.all([
-    getCompanies({ order: ["name ASC"] }),
-    getContacts({ order: ["firstName ASC"] }),
+    getCompanies({ fields: { id: true, name: true }, order: ["name ASC"] }),
+    getContacts({
+      fields: { id: true, firstName: true, lastName: true },
+      order: ["firstName ASC"],
+    }),
   ]);
 
   return (

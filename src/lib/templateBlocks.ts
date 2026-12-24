@@ -1,9 +1,4 @@
-export type Block = {
-  type: "heading" | "text" | "button" | "image" | "divider";
-  content?: string;
-  url?: string;
-  alt?: string;
-};
+import type { Block } from "@/types/marketing";
 
 /**
  * The API only accepts an object for template content, so blocks are saved as
