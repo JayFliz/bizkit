@@ -9,9 +9,9 @@ Rebuild of the Bizkit small business toolkit using LoopBack 4.
 
 ## Dev Commands
 - `npm run build` — compile TypeScript
-- `npm start` — build + start server (http://127.0.0.1:3000)
+- `npm start` — build + start server (http://127.0.0.1:3001)
 - `npm run seed` — seed database with demo data
-- API Explorer: http://127.0.0.1:3000/explorer/
+- API Explorer: http://127.0.0.1:3001/explorer/
 
 ## Architecture
 - `src/models/` — 16 LoopBack entity models with decorators and relations

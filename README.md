@@ -1,21 +1,23 @@
 # Bizkit
 
-Small business toolkit — CRM, marketing, invoicing, and support. Built with Next.js 16 (App Router) and backed by the [Bizkit LoopBack API](../loopback/).
+Small business toolkit — CRM, marketing, invoicing, and support. Built with Next.js 16 (App Router) and backed by the [Bizkit LoopBack API](apps/api/).
 
 ## Quick Start
 
-Both the LoopBack API and the Next.js frontend need to be running:
-
 ```sh
-# Terminal 1 — start the API
-cd ../loopback
-npm start              # http://127.0.0.1:3000
-
-# Terminal 2 — start the frontend
-npm run dev -- -p 3001 # http://localhost:3001
+npm run setup   # install both apps
+npm run seed    # create demo data and login users (replaces existing data)
+npm run dev     # API on http://127.0.0.1:3001, site on http://localhost:3000
 ```
 
-Run `npm run db:seed` once to create the local login users, then sign in with `admin@bizkit.app` / `password`. Auth uses iron-session — sessions are stored in encrypted cookies on the Next.js side.
+If port 3000 is busy, Next.js picks the next free port and prints it. Sign in with `admin@bizkit.app` / `password`.
+
+The repo holds two apps, each with its own dependencies:
+
+| Folder | What it is |
+|---|---|
+| `apps/web` | Next.js front end |
+| `apps/api` | LoopBack 4 REST API, which holds all business data |
 
 ## How It Works
 
@@ -67,7 +69,7 @@ Bizkit is a Next.js App Router application where every page is a **server compon
 ## Project Structure
 
 ```
-src/
+apps/web/src/
 ├── app/
 │   ├── page.tsx                    # Dashboard — stats from /dashboard/stats API
 │   ├── layout.tsx                  # Root layout with sidebar + auth check
@@ -120,7 +122,7 @@ const invoice = await createInvoice({ reference: "INV-001", status: "draft" });
 await updateTicket(id, { status: "closed" });
 ```
 
-The API base URL defaults to `http://127.0.0.1:3000` and can be overridden with the `LOOPBACK_API_URL` environment variable. See `.env.example` for all settings.
+The API base URL defaults to `http://127.0.0.1:3001` and can be overridden with the `LOOPBACK_API_URL` environment variable. See `apps/web/.env.example` for all settings.
 
 ## Stack
 
@@ -129,4 +131,4 @@ The API base URL defaults to `http://127.0.0.1:3000` and can be overridden with 
 - **Tailwind CSS** for styling
 - **iron-session** for auth (encrypted cookies)
 - **Resend** for campaign email delivery (optional, needs `RESEND_API_KEY`)
-- **LoopBack 4 API** as the data layer (see `../loopback/`)
+- **LoopBack 4 API** as the data layer (see `apps/api/`)

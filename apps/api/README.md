@@ -2,7 +2,7 @@
 
 REST API backend for the Bizkit small business toolkit, built with [LoopBack 4](https://loopback.io/).
 
-This is the headless data layer — it exposes a full CRUD REST API with auto-generated OpenAPI documentation. The [Bizkit frontend](../bizkit/) is a Next.js app that consumes this API.
+This is the headless data layer — it exposes a full CRUD REST API with auto-generated OpenAPI documentation. The [Bizkit frontend](../web/) is a Next.js app that consumes this API.
 
 ## Quick Start
 
@@ -10,7 +10,7 @@ This is the headless data layer — it exposes a full CRUD REST API with auto-ge
 npm install
 npm run build
 npm run seed    # populate with demo data
-npm start       # http://127.0.0.1:3000
+npm start       # http://127.0.0.1:3001
 ```
 
 ## API Documentation
@@ -19,9 +19,9 @@ Once running, the API is documented at three endpoints:
 
 | URL | Description |
 |-----|-------------|
-| [/docs.html](http://127.0.0.1:3000/docs.html) | Scalar API Reference (recommended) |
-| [/explorer](http://127.0.0.1:3000/explorer/) | Swagger UI Explorer |
-| [/openapi.json](http://127.0.0.1:3000/openapi.json) | Raw OpenAPI 3.0 spec |
+| [/docs.html](http://127.0.0.1:3001/docs.html) | Scalar API Reference (recommended) |
+| [/explorer](http://127.0.0.1:3001/explorer/) | Swagger UI Explorer |
+| [/openapi.json](http://127.0.0.1:3001/openapi.json) | Raw OpenAPI 3.0 spec |
 
 ## Modules
 

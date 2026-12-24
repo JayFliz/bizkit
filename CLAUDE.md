@@ -1,23 +1,26 @@
-@AGENTS.md
+@apps/web/AGENTS.md
 @TECH_REQUIREMENTS.md
 
 # Bizkit - Small Business Toolkit
 
+One repo, two apps, each with its own `package.json` and lockfile:
+- `apps/web` — Next.js front end (port 3000). `src/` paths below are inside it.
+- `apps/api` — LoopBack 4 API holding all business data (port 3001). See `apps/api/CLAUDE.md`.
+
 ## Stack
 - Next.js 16 (App Router, server components, server actions)
-- LoopBack 4 REST API (`../loopback`) for all business data, via `src/services/`
+- LoopBack 4 REST API (`apps/api`) for all business data, via `src/services/`
 - Drizzle ORM + better-sqlite3 (data/bizkit.db) for login credentials only
 - Tailwind CSS 4
 - iron-session for auth
 - TypeScript
 
 ## Dev Commands
-- `cd ../loopback && npm start` — start the API on port 3000 (required)
-- `npm run dev -- -p 3001` — start dev server; set `LOOPBACK_API_URL` if the API is not on port 3000
-- `npm run build` — production build
-- `npm test` — unit tests (Vitest)
-- The API does not enforce links between records; check them with `requireCrmRecords` before saving
-- `npm run db:seed` — reset and seed the local SQLite database (login users)
+Run from the repo root:
+- `npm run setup` — install both apps
+- `npm run seed` — reset and seed both databases (deletes existing data)
+- `npm run dev` — start the API and the web app together
+- `npm run build` / `npm test` / `npm run lint`
 
 ## Auth
 - Login: admin@bizkit.app / password (also sarah@bizkit.app, mike@bizkit.app)
@@ -42,6 +45,9 @@
 - **Marketing** (/marketing) — email templates, campaigns, contact lists
 - **Invoicing** (/invoices) — invoice CRUD with state machine, payments
 - **Support** (/support) — tickets, comments, activity log
+
+## Linked records
+The API does not enforce links between records; check them with `requireCrmRecords` before saving.
 
 ## Drizzle Sync Queries
 This version of drizzle-orm wraps relational queries in `SQLiteSyncRelationalQuery`.

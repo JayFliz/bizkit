@@ -44,9 +44,3 @@ variable "app_repo" {
   type        = string
   default     = ""
 }
-
-variable "api_repo" {
-  description = "Git clone URL for the LoopBack API"
-  type        = string
-  default     = "https://github.com/JayFliz/bizkit-lb.git"
-}
